@@ -1,0 +1,32 @@
+# Copy to ~/.config/uidb-notifier/config.toml
+
+[protect]
+# IP or hostname of the UniFi console running Protect.
+host = "192.168.1.1"
+
+# API key created in Protect > Settings > Control Plane > Integrations.
+# Store it in a file with mode 0600 (preferred), or use UIDB_API_KEY,
+# or systemd LoadCredential=api_key:...
+api_key_file = "~/.config/uidb-notifier/api_key"
+
+# TLS: the console uses a self-signed certificate. Pin it:
+#   uidb-notifier --fingerprint 192.168.1.1
+tls_fingerprint = ""
+# Alternatively: ca_file = "/path/to/ca.pem"  or (not recommended) verify_tls = false
+
+# Only alert for these cameras (names or IDs). Empty = any doorbell ring.
+cameras = []
+
+[notification]
+enabled = true
+timeout = 30          # seconds; 0 = stay until dismissed
+urgency = "critical"  # low | normal | critical
+snapshot = true       # attach a camera snapshot to the notification
+cooldown = 10         # seconds; ignore re-presses on the same doorbell
+
+[sound]
+enabled = true
+file = "/usr/share/sounds/freedesktop/stereo/phone-incoming-call.oga"
+volume = 1.0          # 0.0 - 1.0 (pw-play / paplay)
+# Custom player; the sound file is appended as last argument.
+# command = ["mpv", "--no-video", "--really-quiet"]

@@ -1,0 +1,128 @@
+"""Configuration loading (TOML)."""
+
+from __future__ import annotations
+
+import os
+import tomllib
+from dataclasses import dataclass, field
+from pathlib import Path
+
+DEFAULT_CONFIG = Path(
+    os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")
+) / "uidb-notifier" / "config.toml"
+
+DEFAULT_SOUND = "/usr/share/sounds/freedesktop/stereo/phone-incoming-call.oga"
+
+
+class ConfigError(Exception):
+    pass
+
+
+@dataclass
+class ProtectConfig:
+    host: str
+    api_key: str
+    tls_fingerprint: str | None = None
+    ca_file: str | None = None
+    verify_tls: bool = True
+    cameras: list[str] = field(default_factory=list)
+
+
+@dataclass
+class NotificationConfig:
+    enabled: bool = True
+    timeout: int = 30
+    urgency: str = "critical"
+    snapshot: bool = True
+    cooldown: float = 10.0
+
+
+@dataclass
+class SoundConfig:
+    enabled: bool = True
+    file: str = DEFAULT_SOUND
+    volume: float = 1.0
+    command: list[str] | None = None
+
+
+@dataclass
+class Config:
+    protect: ProtectConfig
+    notification: NotificationConfig
+    sound: SoundConfig
+
+
+def _read_api_key(p: dict) -> str:
+    if "api_key" in p and "api_key_file" in p:
+        raise ConfigError("set only one of protect.api_key and protect.api_key_file")
+    if "api_key" in p:
+        return str(p["api_key"]).strip()
+    if "api_key_file" in p:
+        path = Path(p["api_key_file"]).expanduser()
+        try:
+            return path.read_text().strip()
+        except OSError as e:
+            raise ConfigError(f"cannot read api_key_file {path}: {e}") from e
+    env = os.environ.get("UIDB_API_KEY")
+    if env:
+        return env.strip()
+    # systemd LoadCredential= support
+    cred_dir = os.environ.get("CREDENTIALS_DIRECTORY")
+    if cred_dir:
+        cred = Path(cred_dir) / "api_key"
+        if cred.is_file():
+            return cred.read_text().strip()
+    raise ConfigError(
+        "no API key: set protect.api_key_file, protect.api_key or UIDB_API_KEY"
+    )
+
+
+def load(path: Path | None = None) -> Config:
+    path = path or DEFAULT_CONFIG
+    try:
+        with open(path, "rb") as f:
+            raw = tomllib.load(f)
+    except FileNotFoundError as e:
+        raise ConfigError(f"config file not found: {path}") from e
+    except tomllib.TOMLDecodeError as e:
+        raise ConfigError(f"invalid TOML in {path}: {e}") from e
+
+    p = raw.get("protect", {})
+    if "host" not in p:
+        raise ConfigError("protect.host is required")
+
+    fp = p.get("tls_fingerprint")
+    if fp:
+        fp = fp.replace(":", "").lower()
+        if len(fp) != 64:
+            raise ConfigError("protect.tls_fingerprint must be a SHA-256 hex digest")
+
+    protect = ProtectConfig(
+        host=p["host"],
+        api_key=_read_api_key(p),
+        tls_fingerprint=fp,
+        ca_file=p.get("ca_file"),
+        verify_tls=bool(p.get("verify_tls", True)),
+        cameras=list(p.get("cameras", [])),
+    )
+
+    n = raw.get("notification", {})
+    notification = NotificationConfig(
+        enabled=bool(n.get("enabled", True)),
+        timeout=int(n.get("timeout", 30)),
+        urgency=str(n.get("urgency", "critical")),
+        snapshot=bool(n.get("snapshot", True)),
+        cooldown=float(n.get("cooldown", 10)),
+    )
+    if notification.urgency not in ("low", "normal", "critical"):
+        raise ConfigError("notification.urgency must be low, normal or critical")
+
+    s = raw.get("sound", {})
+    sound = SoundConfig(
+        enabled=bool(s.get("enabled", True)),
+        file=str(Path(s.get("file", DEFAULT_SOUND)).expanduser()),
+        volume=float(s.get("volume", 1.0)),
+        command=s.get("command"),
+    )
+
+    return Config(protect=protect, notification=notification, sound=sound)
