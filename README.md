@@ -11,7 +11,8 @@ Protect version that ships the Integration API.
 - sound via `pw-play` / `paplay` (or any command you configure)
 - automatic reconnection with exponential backoff, WebSocket heartbeat
 - de-duplication of repeated messages and rapid re-presses
-- TLS certificate pinning for the console's self-signed certificate
+- standard TLS verification, or certificate pinning for consoles with a
+  self-signed certificate
 
 ## Install
 
@@ -29,11 +30,18 @@ uv tool install .            # or: pipx install .
    $EDITOR ~/.config/uidb-notifier/api_key
    cp config.example.toml ~/.config/uidb-notifier/config.toml
    ```
-3. Pin the console certificate:
-   ```sh
-   uidb-notifier --fingerprint 192.168.1.1
-   ```
-   and put the result in `tls_fingerprint`.
+3. Set up TLS:
+   - If the console has a certificate from a public CA (e.g. Let's Encrypt),
+     set `host` to the name on the certificate (not the IP) and leave
+     `tls_fingerprint` empty: the certificate is verified against the system
+     CA store. Do not pin such a certificate, its fingerprint changes on
+     every renewal.
+   - If the console uses its default self-signed certificate, pin it:
+     ```sh
+     uidb-notifier --fingerprint 192.168.1.1
+     ```
+     and put the result in `tls_fingerprint`. Re-run it if the console
+     regenerates its certificate.
 
 ## Try it
 

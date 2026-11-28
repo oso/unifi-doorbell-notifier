@@ -1,7 +1,8 @@
 # Copy to ~/.config/uidb-notifier/config.toml
 
 [protect]
-# IP or hostname of the UniFi console running Protect.
+# IP or hostname of the UniFi console running Protect. With a certificate
+# from a public CA, use the name on the certificate.
 host = "192.168.1.1"
 
 # API key created in Protect > Settings > Control Plane > Integrations.
@@ -9,8 +10,11 @@ host = "192.168.1.1"
 # or systemd LoadCredential=api_key:...
 api_key_file = "~/.config/uidb-notifier/api_key"
 
-# TLS: the console uses a self-signed certificate. Pin it:
+# TLS: by default the certificate is verified against the system CA store,
+# which works as is for a public CA certificate (e.g. Let's Encrypt).
+# For the console's default self-signed certificate, pin it instead:
 #   uidb-notifier --fingerprint 192.168.1.1
+# Don't pin a public CA certificate: it changes on every renewal.
 tls_fingerprint = ""
 # Alternatively: ca_file = "/path/to/ca.pem"  or (not recommended) verify_tls = false
 
