@@ -1,10 +1,13 @@
 [project]
 name = "uidb-notifier"
-version = "0.1.0"
+dynamic = ["version"]
 description = "Desktop notification and sound when a UniFi Protect doorbell rings"
 readme = "README.md"
 requires-python = ">=3.11"
-dependencies = ["aiohttp>=3.9"]
+license = "GPL-2.0-or-later"
+license-files = ["LICENSE"]
+authors = [{ name = "Olivier Sobrie", email = "olivier@sobrie.be" }]
+dependencies = ["aiohttp>=3.8"]
 
 [project.scripts]
 uidb-notifier = "uidb_notifier.cli:main"
@@ -12,6 +15,9 @@ uidb-notifier = "uidb_notifier.cli:main"
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
+
+[tool.hatch.version]
+path = "src/uidb_notifier/__init__.py"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/uidb_notifier"]

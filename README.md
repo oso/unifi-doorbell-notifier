@@ -16,8 +16,47 @@ Protect version that ships the Integration API.
 
 ## Install
 
+### Arch Linux
+
+```sh
+make arch
+sudo pacman -U dist/uidb-notifier-*-any.pkg.tar.zst
+```
+
+### Debian / Ubuntu
+
+On a Debian host (needs `build-essential debhelper dh-python
+pybuild-plugin-pyproject python3-all python3-hatchling`):
+
+```sh
+make deb
+```
+
+or from any host with docker (`DEBIAN_IMAGE` defaults to `debian:trixie`):
+
+```sh
+make deb-docker
+sudo apt install ./dist/uidb-notifier_*_all.deb
+```
+
+Both package targets build the **committed** tree (`git archive HEAD`, or the
+current checkout for `make deb`). Bump the version in
+`src/uidb_notifier/__init__.py`, `packaging/arch/PKGBUILD` and
+`debian/changelog` together; `make` refuses mismatched versions.
+
+### Without a package
+
 ```sh
 uv tool install .            # or: pipx install .
+```
+
+The service file runs `/usr/bin/uidb-notifier`; in this case override it with
+`systemctl --user edit uidb-notifier`:
+
+```ini
+[Service]
+ExecStart=
+ExecStart=%h/.local/bin/uidb-notifier
 ```
 
 ## Configure
@@ -30,6 +69,9 @@ uv tool install .            # or: pipx install .
    $EDITOR ~/.config/uidb-notifier/api_key
    cp config.example.toml ~/.config/uidb-notifier/config.toml
    ```
+   Packages ship the example as
+   `/usr/share/doc/uidb-notifier/config.example.toml` (Arch) or
+   `/usr/share/doc/uidb-notifier/examples/config.example.toml` (Debian).
 3. Set up TLS:
    - If the console has a certificate from a public CA (e.g. Let's Encrypt),
      set `host` to the name on the certificate (not the IP) and leave
@@ -53,13 +95,17 @@ uidb-notifier -v         # run in the foreground with debug logs
 
 ## Run as a service
 
+The packages install the unit in `/usr/lib/systemd/user/` but do not enable
+it, since it needs your configuration first:
+
 ```sh
-mkdir -p ~/.config/systemd/user
-cp systemd/uidb-notifier.service ~/.config/systemd/user/
-systemctl --user daemon-reload
 systemctl --user enable --now uidb-notifier
 journalctl --user -u uidb-notifier -f
 ```
 
 It is a *user* service on purpose: it needs your session bus (notifications)
 and your PipeWire/PulseAudio server (sound).
+
+## License
+
+GPL-2.0-or-later, see `LICENSE`.

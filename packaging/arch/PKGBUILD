@@ -1,0 +1,35 @@
+# Maintainer: Olivier Sobrie <olivier@sobrie.be>
+#
+# Build from the repository root with `make arch`, which creates the source
+# tarball from the current git HEAD and runs makepkg here.
+
+pkgname=uidb-notifier
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="Desktop notification and sound when a UniFi Protect doorbell rings"
+arch=('any')
+license=('GPL-2.0-or-later')
+depends=('python' 'python-aiohttp' 'libnotify')
+makedepends=('python-build' 'python-installer' 'python-hatchling')
+optdepends=(
+	'pipewire-audio: play the ring sound with pw-play'
+	'libpulse: play the ring sound with paplay'
+	'sound-theme-freedesktop: default ring sound'
+)
+source=("$pkgname-$pkgver.tar.gz")
+sha256sums=('SKIP')
+
+build() {
+	cd "$pkgname-$pkgver"
+	python -m build --wheel --no-isolation
+}
+
+package() {
+	cd "$pkgname-$pkgver"
+	python -m installer --destdir="$pkgdir" dist/*.whl
+	install -Dm644 systemd/uidb-notifier.service \
+		"$pkgdir/usr/lib/systemd/user/uidb-notifier.service"
+	install -Dm644 config.example.toml \
+		"$pkgdir/usr/share/doc/$pkgname/config.example.toml"
+	install -Dm644 README.md "$pkgdir/usr/share/doc/$pkgname/README.md"
+}

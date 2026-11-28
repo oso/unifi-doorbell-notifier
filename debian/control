@@ -1,0 +1,26 @@
+Source: uidb-notifier
+Section: utils
+Priority: optional
+Maintainer: Olivier Sobrie <olivier@sobrie.be>
+Build-Depends: debhelper-compat (= 13),
+               dh-sequence-python3,
+               pybuild-plugin-pyproject,
+               python3-all,
+               python3-hatchling
+Standards-Version: 4.7.0
+Rules-Requires-Root: no
+
+Package: uidb-notifier
+Architecture: all
+Depends: ${misc:Depends},
+         ${python3:Depends},
+         libnotify-bin,
+         python3-aiohttp
+Recommends: pipewire-bin | pulseaudio-utils,
+            sound-theme-freedesktop
+Description: desktop notification and sound for UniFi Protect doorbell rings
+ uidb-notifier subscribes to the event stream of the official UniFi Protect
+ Integration API and, when a doorbell is pressed, shows a desktop
+ notification with a camera snapshot and plays a sound.
+ .
+ It runs as a systemd user service in the graphical session.
