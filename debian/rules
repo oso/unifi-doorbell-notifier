@@ -1,6 +1,6 @@
 #!/usr/bin/make -f
 
-export PYBUILD_NAME = uidb-notifier
+export PYBUILD_NAME = unifi-doorbell-notifier
 # no test suite yet
 export PYBUILD_DISABLE = test
 

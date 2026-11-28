@@ -5,7 +5,7 @@ PartOf=graphical-session.target
 
 [Service]
 Type=simple
-ExecStart=/usr/bin/uidb-notifier
+ExecStart=/usr/bin/unifi-doorbell-notifier
 Restart=on-failure
 RestartSec=10
 # Exit code 2 = bad API key / certificate mismatch: don't hammer the console.

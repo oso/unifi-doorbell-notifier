@@ -1,4 +1,4 @@
-# Copy to ~/.config/uidb-notifier/config.toml
+# Copy to ~/.config/unifi-doorbell-notifier/config.toml
 
 [protect]
 # IP or hostname of the UniFi console running Protect. With a certificate
@@ -6,14 +6,14 @@
 host = "192.168.1.1"
 
 # API key created in Protect > Settings > Control Plane > Integrations.
-# Store it in a file with mode 0600 (preferred), or use UIDB_API_KEY,
+# Store it in a file with mode 0600 (preferred), or use UNIFI_DOORBELL_API_KEY,
 # or systemd LoadCredential=api_key:...
-api_key_file = "~/.config/uidb-notifier/api_key"
+api_key_file = "~/.config/unifi-doorbell-notifier/api_key"
 
 # TLS: by default the certificate is verified against the system CA store,
 # which works as is for a public CA certificate (e.g. Let's Encrypt).
 # For the console's default self-signed certificate, pin it instead:
-#   uidb-notifier --fingerprint 192.168.1.1
+#   unifi-doorbell-notifier --fingerprint 192.168.1.1
 # Don't pin a public CA certificate: it changes on every renewal.
 tls_fingerprint = ""
 # Alternatively: ca_file = "/path/to/ca.pem"  or (not recommended) verify_tls = false

@@ -1,5 +1,5 @@
-NAME    := uidb-notifier
-VERSION := $(shell sed -n 's/^__version__ = "\(.*\)"/\1/p' src/uidb_notifier/__init__.py)
+NAME    := unifi-doorbell-notifier
+VERSION := $(shell sed -n 's/^__version__ = "\(.*\)"/\1/p' src/unifi_doorbell_notifier/__init__.py)
 TARBALL := $(NAME)-$(VERSION).tar.gz
 DISTDIR := $(CURDIR)/dist
 

@@ -9,7 +9,7 @@ from pathlib import Path
 
 DEFAULT_CONFIG = Path(
     os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")
-) / "uidb-notifier" / "config.toml"
+) / "unifi-doorbell-notifier" / "config.toml"
 
 DEFAULT_SOUND = "/usr/share/sounds/freedesktop/stereo/phone-incoming-call.oga"
 
@@ -63,7 +63,7 @@ def _read_api_key(p: dict) -> str:
             return path.read_text().strip()
         except OSError as e:
             raise ConfigError(f"cannot read api_key_file {path}: {e}") from e
-    env = os.environ.get("UIDB_API_KEY")
+    env = os.environ.get("UNIFI_DOORBELL_API_KEY")
     if env:
         return env.strip()
     # systemd LoadCredential= support
@@ -73,7 +73,7 @@ def _read_api_key(p: dict) -> str:
         if cred.is_file():
             return cred.read_text().strip()
     raise ConfigError(
-        "no API key: set protect.api_key_file, protect.api_key or UIDB_API_KEY"
+        "no API key: set protect.api_key_file, protect.api_key or UNIFI_DOORBELL_API_KEY"
     )
 
 

@@ -1,4 +1,4 @@
-# uidb-notifier
+# unifi-doorbell-notifier
 
 Desktop notification + sound when a UniFi Protect doorbell is pressed.
 
@@ -20,7 +20,7 @@ Protect version that ships the Integration API.
 
 ```sh
 make arch
-sudo pacman -U dist/uidb-notifier-*-any.pkg.tar.zst
+sudo pacman -U dist/unifi-doorbell-notifier-*-any.pkg.tar.zst
 ```
 
 ### Debian / Ubuntu
@@ -36,12 +36,12 @@ or from any host with docker (`DEBIAN_IMAGE` defaults to `debian:trixie`):
 
 ```sh
 make deb-docker
-sudo apt install ./dist/uidb-notifier_*_all.deb
+sudo apt install ./dist/unifi-doorbell-notifier_*_all.deb
 ```
 
 Both package targets build the **committed** tree (`git archive HEAD`, or the
 current checkout for `make deb`). Bump the version in
-`src/uidb_notifier/__init__.py`, `packaging/arch/PKGBUILD` and
+`src/unifi_doorbell_notifier/__init__.py`, `packaging/arch/PKGBUILD` and
 `debian/changelog` together; `make` refuses mismatched versions.
 
 ### Without a package
@@ -50,13 +50,13 @@ current checkout for `make deb`). Bump the version in
 uv tool install .            # or: pipx install .
 ```
 
-The service file runs `/usr/bin/uidb-notifier`; in this case override it with
-`systemctl --user edit uidb-notifier`:
+The service file runs `/usr/bin/unifi-doorbell-notifier`; in this case
+override it with `systemctl --user edit unifi-doorbell-notifier`:
 
 ```ini
 [Service]
 ExecStart=
-ExecStart=%h/.local/bin/uidb-notifier
+ExecStart=%h/.local/bin/unifi-doorbell-notifier
 ```
 
 ## Configure
@@ -64,14 +64,14 @@ ExecStart=%h/.local/bin/uidb-notifier
 1. In Protect: *Settings → Control Plane → Integrations → Create API key*.
 2. Store it:
    ```sh
-   mkdir -p ~/.config/uidb-notifier
-   install -m 600 /dev/null ~/.config/uidb-notifier/api_key
-   $EDITOR ~/.config/uidb-notifier/api_key
-   cp config.example.toml ~/.config/uidb-notifier/config.toml
+   mkdir -p ~/.config/unifi-doorbell-notifier
+   install -m 600 /dev/null ~/.config/unifi-doorbell-notifier/api_key
+   $EDITOR ~/.config/unifi-doorbell-notifier/api_key
+   cp config.example.toml ~/.config/unifi-doorbell-notifier/config.toml
    ```
    Packages ship the example as
-   `/usr/share/doc/uidb-notifier/config.example.toml` (Arch) or
-   `/usr/share/doc/uidb-notifier/examples/config.example.toml` (Debian).
+   `/usr/share/doc/unifi-doorbell-notifier/config.example.toml` (Arch) or
+   `/usr/share/doc/unifi-doorbell-notifier/examples/config.example.toml` (Debian).
 3. Set up TLS:
    - If the console has a certificate from a public CA (e.g. Let's Encrypt),
      set `host` to the name on the certificate (not the IP) and leave
@@ -80,7 +80,7 @@ ExecStart=%h/.local/bin/uidb-notifier
      every renewal.
    - If the console uses its default self-signed certificate, pin it:
      ```sh
-     uidb-notifier --fingerprint 192.168.1.1
+     unifi-doorbell-notifier --fingerprint 192.168.1.1
      ```
      and put the result in `tls_fingerprint`. Re-run it if the console
      regenerates its certificate.
@@ -88,9 +88,9 @@ ExecStart=%h/.local/bin/uidb-notifier
 ## Try it
 
 ```sh
-uidb-notifier --test     # fake ring: notification + sound
-uidb-notifier --dump     # print raw events, press the doorbell to see them
-uidb-notifier -v         # run in the foreground with debug logs
+unifi-doorbell-notifier --test    # fake ring: notification + sound
+unifi-doorbell-notifier --dump    # print raw events, press the doorbell to see them
+unifi-doorbell-notifier -v        # run in the foreground with debug logs
 ```
 
 ## Run as a service
@@ -99,8 +99,8 @@ The packages install the unit in `/usr/lib/systemd/user/` but do not enable
 it, since it needs your configuration first:
 
 ```sh
-systemctl --user enable --now uidb-notifier
-journalctl --user -u uidb-notifier -f
+systemctl --user enable --now unifi-doorbell-notifier
+journalctl --user -u unifi-doorbell-notifier -f
 ```
 
 It is a *user* service on purpose: it needs your session bus (notifications)

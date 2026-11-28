@@ -1,5 +1,5 @@
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
-Upstream-Name: uidb-notifier
+Upstream-Name: unifi-doorbell-notifier
 Upstream-Contact: Olivier Sobrie <olivier@sobrie.be>
 
 Files: *

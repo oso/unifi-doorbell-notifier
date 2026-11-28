@@ -20,7 +20,7 @@ from .alert import Alerter
 from .config import DEFAULT_CONFIG, Config, ConfigError, load
 from .protect import ProtectClient, fetch_fingerprint
 
-log = logging.getLogger("uidb_notifier")
+log = logging.getLogger("unifi_doorbell_notifier")
 
 BACKOFF_MIN = 1.0
 BACKOFF_MAX = 60.0
@@ -171,7 +171,7 @@ async def _amain(args: argparse.Namespace) -> int:
 
 def main() -> None:
     ap = argparse.ArgumentParser(
-        prog="uidb-notifier",
+        prog="unifi-doorbell-notifier",
         description="Notify and play a sound when a UniFi Protect doorbell rings.",
     )
     ap.add_argument("-c", "--config", type=Path, default=DEFAULT_CONFIG,

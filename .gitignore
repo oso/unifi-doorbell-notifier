@@ -12,7 +12,7 @@ packaging/arch/pkg/
 packaging/arch/*.tar.gz
 packaging/arch/*.pkg.tar.*
 debian/.debhelper/
-debian/uidb-notifier/
+debian/unifi-doorbell-notifier/
 debian/files
 debian/*.substvars
 debian/*.debhelper.log

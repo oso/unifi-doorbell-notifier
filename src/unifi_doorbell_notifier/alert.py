@@ -13,7 +13,7 @@ from .config import NotificationConfig, SoundConfig
 
 log = logging.getLogger(__name__)
 
-APP_NAME = "uidb-notifier"
+APP_NAME = "unifi-doorbell-notifier"
 ICON = "camera-web"
 
 
@@ -55,7 +55,7 @@ class Alerter:
                 self.sound_cmd = None
         if ncfg.enabled and not shutil.which("notify-send"):
             raise RuntimeError("notify-send not found (install libnotify)")
-        self.tmpdir = Path(tempfile.mkdtemp(prefix="uidb-notifier-"))
+        self.tmpdir = Path(tempfile.mkdtemp(prefix="unifi-doorbell-notifier-"))
 
     async def play_sound(self) -> None:
         if self.sound_cmd:
