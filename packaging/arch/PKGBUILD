@@ -4,7 +4,7 @@
 # tarball from the current git HEAD and runs makepkg here.
 
 pkgname=unifi-doorbell-notifier
-pkgver=0.1.0
+pkgver=1.0.0
 pkgrel=1
 pkgdesc="Desktop notification and sound when a UniFi Protect doorbell rings"
 arch=('any')
