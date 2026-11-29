@@ -5,9 +5,32 @@ DISTDIR := $(CURDIR)/dist
 
 DEBIAN_IMAGE ?= debian:trixie
 
-.PHONY: all check-version tarball arch deb deb-docker clean
+.PHONY: all set-version check-version tarball arch deb deb-docker clean
 
 all: arch
+
+# Propagate the version from __init__.py to the packaging files and the man
+# page. `make set-version VERSION=x.y.z` also rewrites __init__.py first.
+# A new debian/changelog entry is added only if the top one differs.
+set-version:
+	@test -n "$(VERSION)" || { echo "no version found" >&2; exit 1; }
+	sed -i 's/^__version__ = ".*"/__version__ = "$(VERSION)"/' \
+		src/unifi_doorbell_notifier/__init__.py
+	sed -i -e 's/^pkgver=.*/pkgver=$(VERSION)/' \
+		-e "$$(grep -q '^pkgver=$(VERSION)$$' packaging/arch/PKGBUILD || \
+			echo 's/^pkgrel=.*/pkgrel=1/')" packaging/arch/PKGBUILD
+	sed -i '1s/^\.TH \([^ ]* [^ ]*\) [^ ]* "$(NAME) [^"]*"/.TH \1 $(shell date +%F) "$(NAME) $(VERSION)"/' \
+		man/$(NAME).1
+	@if ! head -1 debian/changelog | grep -q '($(VERSION))'; then \
+		name=$${DEBFULLNAME:-$$(git config user.name)}; \
+		email=$${DEBEMAIL:-$$(git config user.email)}; \
+		{ printf '%s (%s) unstable; urgency=medium\n\n' $(NAME) $(VERSION); \
+		  printf '  * New upstream release.\n\n'; \
+		  printf ' -- %s <%s>  %s\n\n' "$$name" "$$email" "$$(date -R)"; \
+		  cat debian/changelog; } > debian/changelog.new; \
+		mv debian/changelog.new debian/changelog; \
+		echo "debian/changelog: added $(VERSION) entry, edit it as needed"; \
+	fi
 
 # The package versions must match the Python package version.
 check-version:

@@ -43,10 +43,12 @@ sudo apt install ./dist/unifi-doorbell-notifier_*_all.deb
 ```
 
 Both package targets build the **committed** tree (`git archive HEAD`, or the
-current checkout for `make deb`). Bump the version in
-`src/unifi_doorbell_notifier/__init__.py`, `packaging/arch/PKGBUILD`,
-`debian/changelog` and `man/unifi-doorbell-notifier.1` together; `make`
-refuses mismatched versions.
+current checkout for `make deb`). The version lives in
+`src/unifi_doorbell_notifier/__init__.py`; `make set-version VERSION=x.y.z`
+writes it there and propagates it to `packaging/arch/PKGBUILD`,
+`debian/changelog` and `man/unifi-doorbell-notifier.1` (plain
+`make set-version` propagates the current one). `make` refuses mismatched
+versions.
 
 ### Without a package
 
