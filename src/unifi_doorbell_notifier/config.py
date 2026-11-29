@@ -7,6 +7,8 @@ import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from .sounds import DEFAULT_THEME
+
 DEFAULT_CONFIG = Path(
     os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")
 ) / "unifi-doorbell-notifier" / "config.toml"
@@ -15,7 +17,7 @@ DEFAULT_OPEN_URL = "https://{host}/protect/events/event/{event_id}"
 # used instead of an open_url that needs an event ID when there is none
 DEVICE_URL = "https://{host}/protect/devices/{camera_id}"
 
-DEFAULT_SOUND = "/usr/share/sounds/freedesktop/stereo/phone-incoming-call.oga"
+DEFAULT_SOUND = "phone-incoming-call"
 
 
 class ConfigError(Exception):
@@ -57,6 +59,7 @@ class NotificationConfig:
 class SoundConfig:
     enabled: bool = True
     file: str = DEFAULT_SOUND
+    theme: str = DEFAULT_THEME
     volume: float = 1.0
     duration: float = 120.0
     command: list[str] | None = None
@@ -146,12 +149,17 @@ def load(path: Path | None = None) -> Config:
     s = raw.get("sound", {})
     sound = SoundConfig(
         enabled=bool(s.get("enabled", True)),
-        file=str(Path(s.get("file", DEFAULT_SOUND)).expanduser()),
+        file=str(s.get("file", DEFAULT_SOUND)),
+        theme=str(s.get("theme", DEFAULT_THEME)),
         volume=float(s.get("volume", 1.0)),
         duration=float(s.get("duration", 120)),
         command=s.get("command"),
     )
 
+    if not sound.file:
+        raise ConfigError("sound.file must not be empty")
+    if not sound.theme or "/" in sound.theme:
+        raise ConfigError("sound.theme must be a sound theme name")
     if sound.duration < 0:
         raise ConfigError("sound.duration must be >= 0")
 

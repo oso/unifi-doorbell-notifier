@@ -10,6 +10,7 @@ import tempfile
 from collections.abc import Awaitable, Callable
 from pathlib import Path
 
+from . import sounds
 from .config import NotificationConfig, SoundConfig
 
 log = logging.getLogger(__name__)
@@ -18,15 +19,15 @@ APP_NAME = "unifi-doorbell-notifier"
 ICON = "camera-web"
 
 
-def _sound_command(cfg: SoundConfig) -> list[str] | None:
+def _sound_command(cfg: SoundConfig, file: Path) -> list[str] | None:
     if cfg.command:
-        return [*cfg.command, cfg.file]
+        return [*cfg.command, str(file)]
     if shutil.which("pw-play"):
-        return ["pw-play", f"--volume={cfg.volume}", cfg.file]
+        return ["pw-play", f"--volume={cfg.volume}", str(file)]
     if shutil.which("paplay"):
-        return ["paplay", f"--volume={int(cfg.volume * 65536)}", cfg.file]
+        return ["paplay", f"--volume={int(cfg.volume * 65536)}", str(file)]
     if shutil.which("canberra-gtk-play"):
-        return ["canberra-gtk-play", "-f", cfg.file]
+        return ["canberra-gtk-play", "-f", str(file)]
     return None
 
 
@@ -62,13 +63,26 @@ class Alerter:
     def __init__(self, ncfg: NotificationConfig, scfg: SoundConfig):
         self.ncfg = ncfg
         self.scfg = scfg
-        self.sound_cmd = _sound_command(scfg) if scfg.enabled else None
+        self.sound_cmd = None
         if scfg.enabled:
-            if not self.sound_cmd:
-                log.warning("no sound player found (pw-play/paplay); sound disabled")
-            elif not Path(scfg.file).is_file():
-                log.warning("sound file %s not found; sound disabled", scfg.file)
-                self.sound_cmd = None
+            if (sounds.is_name(scfg.file)
+                    and not sounds.theme_exists(scfg.theme)):
+                log.warning("sound theme %r not found", scfg.theme)
+            file = sounds.resolve(scfg.file, scfg.theme)
+            if not file:
+                if sounds.is_name(scfg.file):
+                    log.warning("sound %r not found in theme %r (see "
+                                "--list-sounds); sound disabled",
+                                scfg.file, scfg.theme)
+                else:
+                    log.warning("sound file %s not found; sound disabled",
+                                scfg.file)
+            else:
+                log.debug("sound: %s", file)
+                self.sound_cmd = _sound_command(scfg, file)
+                if not self.sound_cmd:
+                    log.warning("no sound player found (pw-play/paplay); "
+                                "sound disabled")
         if ncfg.enabled and not shutil.which("notify-send"):
             raise RuntimeError("notify-send not found (install libnotify)")
         self.open_cmd = ncfg.open_command if ncfg.open_url else None

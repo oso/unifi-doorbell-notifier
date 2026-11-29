@@ -10,7 +10,8 @@ Protect version that ships the Integration API.
   snapshot as soon as it is fetched
 - clicking the notification opens the camera in the Protect web UI
 - sound via `pw-play` / `paplay` (or any command you configure), repeated
-  until the notification is closed (2 minutes at most)
+  until the notification is closed (2 minutes at most); any audio file, or
+  a sound name from a freedesktop sound theme (`--list-sounds`)
 - automatic reconnection with exponential backoff, WebSocket heartbeat
 - de-duplication of repeated messages and rapid re-presses
 - standard TLS verification, or certificate pinning for consoles with a
@@ -90,10 +91,11 @@ ExecStart=%h/.local/bin/unifi-doorbell-notifier
 ## Try it
 
 ```sh
-unifi-doorbell-notifier --test    # fake ring: notification + sound
-unifi-doorbell-notifier --test ID # same, clicking it opens camera ID (see --dump)
-unifi-doorbell-notifier --dump    # print raw events, press the doorbell to see them
-unifi-doorbell-notifier -v        # run in the foreground with debug logs
+unifi-doorbell-notifier --test        # fake ring: notification + sound
+unifi-doorbell-notifier --test ID     # same, clicking it opens camera ID (see --dump)
+unifi-doorbell-notifier --list-sounds # sound names usable in sound.file
+unifi-doorbell-notifier --dump        # print raw events, press the doorbell to see them
+unifi-doorbell-notifier -v            # run in the foreground with debug logs
 ```
 
 ## Run as a service

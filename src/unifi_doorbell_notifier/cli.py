@@ -15,7 +15,7 @@ from pathlib import Path
 
 import aiohttp
 
-from . import __version__
+from . import __version__, sounds
 from .alert import Alerter
 from .config import DEFAULT_CONFIG, Config, ConfigError, load
 from .protect import ProtectClient, describe_certificate, fetch_fingerprint
@@ -156,6 +156,24 @@ class Daemon:
             self.alerter.close()
 
 
+def _list_sounds(args: argparse.Namespace) -> int:
+    theme = args.list_sounds
+    if not theme:
+        # the configured theme, if there is a configuration yet
+        theme = (load(args.config).sound.theme if args.config.exists()
+                 else sounds.DEFAULT_THEME)
+    if not sounds.theme_exists(theme):
+        log.warning("sound theme %r not found", theme)
+    found = sounds.available(theme)
+    if not found:
+        log.error("no sounds found for theme %r", theme)
+        return 1
+    width = max(map(len, found))
+    for name, path in found.items():
+        print(f"{name:<{width}}  {path}")
+    return 0
+
+
 async def _amain(args: argparse.Namespace) -> int:
     if args.fingerprint:
         try:
@@ -164,6 +182,9 @@ async def _amain(args: argparse.Namespace) -> int:
             log.error("cannot fetch certificate from %s: %s", args.fingerprint, e)
             return 1
         return 0
+
+    if args.list_sounds is not None:
+        return _list_sounds(args)
 
     cfg = load(args.config)
 
@@ -209,6 +230,11 @@ def main() -> None:
                       help="print every raw event as JSON instead of alerting")
     mode.add_argument("--fingerprint", metavar="HOST",
                       help="print the SHA-256 fingerprint of HOST's TLS certificate")
+    mode.add_argument("--list-sounds", nargs="?", const="", default=None,
+                      metavar="THEME",
+                      help="list the sound names usable in sound.file, from "
+                      "THEME (default: sound.theme) and the themes it "
+                      "inherits from")
     ap.add_argument("--version", action="version", version=__version__)
     args = ap.parse_args()
 

@@ -40,7 +40,14 @@ open_command = ["xdg-open"]   # the URL is appended as last argument
 
 [sound]
 enabled = true
-file = "/usr/share/sounds/freedesktop/stereo/phone-incoming-call.oga"
+# A sound name from the sound theme (list them with --list-sounds), e.g.
+# "bell", "alarm-clock-elapsed", "message-new-instant", or the path of any
+# audio file (names have no "/": use "./ring.ogg" for a relative path).
+file = "phone-incoming-call"
+# Sound theme where names are looked up, in ~/.local/share/sounds and
+# /usr/share/sounds. Names it lacks are taken from the themes it inherits
+# from, then from "freedesktop".
+theme = "freedesktop"
 volume = 1.0          # 0.0 - 1.0 (pw-play / paplay)
 # Repeat the sound until the notification is closed (dismissed, clicked or
 # expired, see notification.timeout), for at most this many seconds.
