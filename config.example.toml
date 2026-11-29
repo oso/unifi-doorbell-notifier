@@ -41,5 +41,9 @@ open_command = ["xdg-open"]   # the URL is appended as last argument
 enabled = true
 file = "/usr/share/sounds/freedesktop/stereo/phone-incoming-call.oga"
 volume = 1.0          # 0.0 - 1.0 (pw-play / paplay)
+# Repeat the sound until the notification is closed (dismissed, clicked or
+# expired, see notification.timeout), for at most this many seconds.
+# 0 = play it once.
+duration = 120
 # Custom player; the sound file is appended as last argument.
 # command = ["mpv", "--no-video", "--really-quiet"]

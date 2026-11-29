@@ -53,6 +53,7 @@ class SoundConfig:
     enabled: bool = True
     file: str = DEFAULT_SOUND
     volume: float = 1.0
+    duration: float = 120.0
     command: list[str] | None = None
 
 
@@ -142,7 +143,11 @@ def load(path: Path | None = None) -> Config:
         enabled=bool(s.get("enabled", True)),
         file=str(Path(s.get("file", DEFAULT_SOUND)).expanduser()),
         volume=float(s.get("volume", 1.0)),
+        duration=float(s.get("duration", 120)),
         command=s.get("command"),
     )
+
+    if sound.duration < 0:
+        raise ConfigError("sound.duration must be >= 0")
 
     return Config(protect=protect, notification=notification, sound=sound)

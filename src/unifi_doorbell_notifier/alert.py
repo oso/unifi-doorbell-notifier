@@ -30,8 +30,9 @@ def _sound_command(cfg: SoundConfig) -> list[str] | None:
     return None
 
 
-async def _run(cmd: list[str], capture: bool = False, pass_fds=(),
-               env: dict[str, str] | None = None) -> str:
+async def _exec(cmd: list[str], capture: bool = False, pass_fds=(),
+                env: dict[str, str] | None = None) -> tuple[int, str]:
+    """Run cmd, return its exit status and stdout. Kill it if cancelled."""
     proc = await asyncio.create_subprocess_exec(
         *cmd,
         stdout=asyncio.subprocess.PIPE if capture else asyncio.subprocess.DEVNULL,
@@ -39,11 +40,22 @@ async def _run(cmd: list[str], capture: bool = False, pass_fds=(),
         pass_fds=pass_fds,
         env=env,
     )
-    out, err = await proc.communicate()
+    try:
+        out, err = await proc.communicate()
+    except asyncio.CancelledError:
+        if proc.returncode is None:
+            proc.kill()
+            await proc.wait()
+        raise
     if proc.returncode != 0:
         log.warning("%s failed (%d): %s", cmd[0], proc.returncode,
                     err.decode(errors="replace").strip())
-    return out.decode().strip() if out else ""
+    return proc.returncode, out.decode().strip() if out else ""
+
+
+async def _run(cmd: list[str], capture: bool = False, pass_fds=(),
+               env: dict[str, str] | None = None) -> str:
+    return (await _exec(cmd, capture, pass_fds, env))[1]
 
 
 class Alerter:
@@ -67,8 +79,21 @@ class Alerter:
         self.tmpdir = Path(tempfile.mkdtemp(prefix="unifi-doorbell-notifier-"))
 
     async def play_sound(self) -> None:
-        if self.sound_cmd:
-            await _run(self.sound_cmd)
+        """Play the sound, repeated for up to scfg.duration seconds."""
+        if not self.sound_cmd:
+            return
+        loop = asyncio.get_running_loop()
+        deadline = loop.time() + self.scfg.duration
+        while True:
+            left = deadline - loop.time()
+            try:
+                rc, _ = await asyncio.wait_for(_exec(self.sound_cmd),
+                                               timeout=max(left, 0) or None)
+            except asyncio.TimeoutError:
+                return
+            # don't loop on a broken player
+            if rc != 0 or loop.time() >= deadline:
+                return
 
     async def _notify(self, title: str, body: str, image: Path | None,
                       replace_id: str | None) -> str:
@@ -77,30 +102,33 @@ class Alerter:
                                            ["--print-id"]), capture=True)
 
     async def _notify_wait(self, title: str, body: str, image: Path | None,
-                           replace_id: str | None, url: str) -> None:
-        """Show the notification with actions, open url if one is chosen.
+                           replace_id: str | None,
+                           actions: bool) -> tuple[bool, str, str]:
+        """Show the notification and wait until it is closed.
 
-        notify-send blocks until the notification is closed. The activation
-        token lets the browser take the focus on Wayland.
+        Return whether notify-send succeeded, the action chosen (if any)
+        and the activation token, which lets the browser take the focus
+        on Wayland.
         """
+        extra = ["--wait"]
+        if actions:
+            extra += ["--action=default=Show camera",
+                      "--action=view=Show camera"]
         rfd, wfd = os.pipe()
         try:
-            cmd = self._notify_cmd(title, body, image, replace_id, [
-                "--action=default=Show camera",
-                "--action=view=Show camera",
-                f"--activation-token-fd={wfd}",
-            ])
+            cmd = self._notify_cmd(title, body, image, replace_id,
+                                   [*extra, f"--activation-token-fd={wfd}"])
             try:
-                action = await _run(cmd, capture=True, pass_fds=(wfd,))
+                rc, action = await _exec(cmd, capture=True, pass_fds=(wfd,))
             finally:
                 os.close(wfd)
             with open(rfd, "rb", closefd=False) as f:
                 token = f.read().decode(errors="replace").strip()
         finally:
             os.close(rfd)
+        return rc == 0, action, token
 
-        if action not in ("default", "view"):
-            return
+    async def _open(self, url: str, token: str) -> None:
         log.info("opening %s", url)
         env = dict(os.environ)
         if token:
@@ -132,37 +160,41 @@ class Alerter:
                    url: str | None = None) -> None:
         """Alert immediately, then update the notification with a snapshot.
 
-        If url is set, clicking the notification opens it. This task then
-        lasts until the notification is closed.
+        The sound is repeated until the notification is closed, or for
+        scfg.duration seconds at most. If url is set, clicking the
+        notification opens it.
         """
         title = "Doorbell"
         body = f"Someone is at the {camera_name}"
-        tasks = [asyncio.create_task(self.play_sound())]
+        sound = asyncio.create_task(self.play_sound())
         url = url if self.open_cmd else None
-        want_snapshot = snapshot and self.ncfg.snapshot
+        try:
+            if self.ncfg.enabled:
+                nid, img = None, None
+                if snapshot and self.ncfg.snapshot:
+                    nid = await self._notify(title, body, None, None)
+                    img = await self._snapshot(snapshot)
+                ok, action, token = await self._notify_wait(
+                    title, body, img, nid or None, bool(url))
+                if ok:
+                    sound.cancel()
+                if url and action in ("default", "view"):
+                    await self._open(url, token)
+            await asyncio.gather(sound, return_exceptions=True)
+        finally:
+            sound.cancel()
 
-        if self.ncfg.enabled and not want_snapshot:
-            if url:
-                await self._notify_wait(title, body, None, None, url)
-            else:
-                await self._notify(title, body, None, None)
-        elif self.ncfg.enabled:
-            nid = await self._notify(title, body, None, None)
-            img = None
-            try:
-                data = await asyncio.wait_for(snapshot(), timeout=5)
-                fd, name = tempfile.mkstemp(suffix=".jpg", dir=self.tmpdir)
-                with open(fd, "wb") as f:
-                    f.write(data)
-                img = Path(name)
-            except Exception as e:  # snapshot is best effort
-                log.warning("snapshot failed: %s", e)
-            if url:
-                await self._notify_wait(title, body, img, nid or None, url)
-            elif img:
-                await self._notify(title, body, img, nid or None)
-
-        await asyncio.gather(*tasks)
+    async def _snapshot(self,
+                        snapshot: Callable[[], Awaitable[bytes]]) -> Path | None:
+        try:
+            data = await asyncio.wait_for(snapshot(), timeout=5)
+        except Exception as e:  # snapshot is best effort
+            log.warning("snapshot failed: %s", e)
+            return None
+        fd, name = tempfile.mkstemp(suffix=".jpg", dir=self.tmpdir)
+        with open(fd, "wb") as f:
+            f.write(data)
+        return Path(name)
 
     def close(self) -> None:
         shutil.rmtree(self.tmpdir, ignore_errors=True)
