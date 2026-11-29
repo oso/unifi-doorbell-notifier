@@ -18,7 +18,7 @@ import aiohttp
 from . import __version__
 from .alert import Alerter
 from .config import DEFAULT_CONFIG, Config, ConfigError, load
-from .protect import ProtectClient, fetch_fingerprint
+from .protect import ProtectClient, describe_certificate, fetch_fingerprint
 
 log = logging.getLogger("unifi_doorbell_notifier")
 
@@ -120,8 +120,11 @@ class Daemon:
                     log.error("TLS fingerprint mismatch: certificate changed!")
                     raise SystemExit(2)
                 except aiohttp.ClientConnectorCertificateError as e:
-                    log.error("%s\nhint: pin the certificate with "
-                              "tls_fingerprint (see --fingerprint)", e)
+                    log.error("%s", e)
+                    await self._dump_certificate()
+                    print("hint: fix protect.host to match one of the names "
+                          "above, or pin the certificate with tls_fingerprint "
+                          "(see --fingerprint)", file=sys.stderr)
                     raise SystemExit(2)
                 except (aiohttp.ClientError, ConnectionError, OSError,
                         asyncio.TimeoutError) as e:
@@ -130,6 +133,17 @@ class Daemon:
                 log.info("reconnecting in %.1fs", delay)
                 await asyncio.sleep(delay)
                 backoff = min(backoff * 2, BACKOFF_MAX)
+
+    async def _dump_certificate(self) -> None:
+        host = self.cfg.protect.host
+        try:
+            info = await describe_certificate(host)
+        except (OSError, ValueError) as e:
+            log.error("cannot fetch certificate from %s: %s", host, e)
+            return
+        print(f"certificate served by {host}:", file=sys.stderr)
+        for line in info.splitlines():
+            print(f"  {line}", file=sys.stderr)
 
     def close(self) -> None:
         if self.alerter:

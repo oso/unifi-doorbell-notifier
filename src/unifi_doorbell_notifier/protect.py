@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import json
 import logging
 import ssl
+import tempfile
 from collections.abc import AsyncIterator
 
 import aiohttp
@@ -77,8 +79,8 @@ class ProtectClient:
             log.warning("websocket closed (code %s)", ws.close_code)
 
 
-async def fetch_fingerprint(host: str) -> str:
-    """Return the SHA-256 fingerprint of the server certificate (TOFU).
+async def fetch_certificate(host: str) -> bytes:
+    """Return the DER encoded server certificate, without verifying it.
 
     ``host`` may be ``name`` or ``name:port`` (default port 443).
     """
@@ -91,10 +93,51 @@ async def fetch_fingerprint(host: str) -> str:
     ctx.verify_mode = ssl.CERT_NONE
     _, writer = await asyncio.open_connection(host, port, ssl=ctx)
     try:
-        der = writer.get_extra_info("ssl_object").getpeercert(binary_form=True)
+        return writer.get_extra_info("ssl_object").getpeercert(binary_form=True)
     finally:
         writer.close()
         await writer.wait_closed()
-    import hashlib
 
-    return hashlib.sha256(der).hexdigest()
+
+async def fetch_fingerprint(host: str) -> str:
+    """Return the SHA-256 fingerprint of the server certificate (TOFU)."""
+    return hashlib.sha256(await fetch_certificate(host)).hexdigest()
+
+
+def _decode_certificate(der: bytes) -> dict:
+    """Decode a DER certificate into the ``SSLSocket.getpeercert()`` format.
+
+    The stdlib only exposes this through a private helper taking a file;
+    return an empty dict if it is unavailable.
+    """
+    decode = getattr(getattr(ssl, "_ssl", None), "_test_decode_cert", None)
+    if decode is None:
+        return {}
+    with tempfile.NamedTemporaryFile("w", suffix=".pem") as f:
+        f.write(ssl.DER_cert_to_PEM_cert(der))
+        f.flush()
+        try:
+            return decode(f.name)
+        except (ssl.SSLError, ValueError):
+            return {}
+
+
+def _name(rdns) -> str:
+    return ", ".join(f"{k}={v}" for rdn in rdns for k, v in rdn)
+
+
+async def describe_certificate(host: str) -> str:
+    """Return a human readable summary of the certificate served by host."""
+    der = await fetch_certificate(host)
+    cert = _decode_certificate(der)
+    lines = []
+    if cert:
+        sans = [v for k, v in cert.get("subjectAltName", ()) if k in ("DNS", "IP Address")]
+        lines += [
+            f"subject:  {_name(cert.get('subject', ()))}",
+            f"names:    {', '.join(sans) or '(none)'}",
+            f"issuer:   {_name(cert.get('issuer', ()))}",
+            f"validity: {cert.get('notBefore')} -> {cert.get('notAfter')}",
+        ]
+    lines.append(f"sha256:   {hashlib.sha256(der).hexdigest()}")
+    return "\n".join(lines)
