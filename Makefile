@@ -4,8 +4,11 @@ TARBALL := $(NAME)-$(VERSION).tar.gz
 DISTDIR := $(CURDIR)/dist
 
 DEBIAN_IMAGE ?= debian:trixie
+GIT_REMOTE   ?= origin
+TAG          := v$(VERSION)
 
-.PHONY: all set-version check-version tarball arch deb deb-docker clean
+.PHONY: all set-version check-version tarball arch deb deb-docker \
+	release-check release clean
 
 all: arch
 
@@ -70,6 +73,35 @@ deb-docker: tarball
 		dpkg-buildpackage -us -uc -b; \
 		cp ../$(NAME)_$(VERSION)_* /out/; \
 		chown $(shell id -u):$(shell id -g) /out/*'
+
+# The release is built from HEAD, so the tree must be clean and the tag new.
+release-check: check-version
+	@git diff --quiet HEAD && test -z "$$(git ls-files --others --exclude-standard)" || \
+		{ echo "working tree is not clean" >&2; exit 1; }
+	@! git rev-parse -q --verify refs/tags/$(TAG) >/dev/null || \
+		{ echo "tag $(TAG) already exists" >&2; exit 1; }
+	@git remote get-url $(GIT_REMOTE) >/dev/null
+	@git ls-remote --exit-code --tags $(GIT_REMOTE) $(TAG) >/dev/null; \
+	case $$? in \
+	0) echo "tag $(TAG) already exists on $(GIT_REMOTE)" >&2; exit 1;; \
+	2) ;; \
+	*) echo "cannot reach $(GIT_REMOTE)" >&2; exit 1;; \
+	esac
+	@command -v gh >/dev/null || { echo "gh is not installed" >&2; exit 1; }
+
+# Build all packages, tag HEAD, push the tag and create the GitHub release
+# with the top debian/changelog entry as release notes.
+release: release-check
+	$(MAKE) arch deb-docker
+	git tag -a $(TAG) -m "$(NAME) $(VERSION)"
+	git push $(GIT_REMOTE) $(TAG)
+	sed -n '3,/^ -- /{/^ -- /d;p}' debian/changelog | sed '$${/^$$/d}' \
+		> $(DISTDIR)/release-notes.md
+	gh release create $(TAG) --verify-tag --title "$(NAME) $(VERSION)" \
+		--notes-file $(DISTDIR)/release-notes.md \
+		$(DISTDIR)/$(TARBALL) \
+		$(DISTDIR)/$(NAME)-$(VERSION)-*-any.pkg.tar.zst \
+		$(DISTDIR)/$(NAME)_$(VERSION)_all.deb
 
 clean:
 	rm -rf $(DISTDIR) build .pybuild

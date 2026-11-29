@@ -50,6 +50,12 @@ writes it there and propagates it to `packaging/arch/PKGBUILD`,
 `make set-version` propagates the current one). `make` refuses mismatched
 versions.
 
+`make release` publishes a GitHub release from a clean, committed tree: it
+builds the source tarball and the Arch and Debian packages, tags HEAD as
+`v<version>`, pushes the tag to `GIT_REMOTE` (default `origin`) and creates
+the release with `gh`, using the top `debian/changelog` entry as notes.
+Push the branch first, the release only pushes the tag.
+
 ### Without a package
 
 ```sh
