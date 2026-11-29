@@ -11,7 +11,9 @@ DEFAULT_CONFIG = Path(
     os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")
 ) / "unifi-doorbell-notifier" / "config.toml"
 
-DEFAULT_OPEN_URL = "https://{host}/protect/devices/{camera_id}"
+DEFAULT_OPEN_URL = "https://{host}/protect/events/event/{event_id}"
+# used instead of an open_url that needs an event ID when there is none
+DEVICE_URL = "https://{host}/protect/devices/{camera_id}"
 
 DEFAULT_SOUND = "/usr/share/sounds/freedesktop/stereo/phone-incoming-call.oga"
 
@@ -44,7 +46,10 @@ class NotificationConfig:
                  start: int = 0) -> str | None:
         if not self.open_url:
             return None
-        return self.open_url.format(host=host, camera_id=camera_id,
+        url = self.open_url
+        if not event_id and "{event_id}" in url:
+            url = DEVICE_URL
+        return url.format(host=host, camera_id=camera_id,
                                     event_id=event_id, start=start)
 
 
