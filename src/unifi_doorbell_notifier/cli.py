@@ -93,7 +93,13 @@ class Daemon:
         name = self.names.get(cam_id, "doorbell")
         log.info("ring on %s (event %s)", name, item.get("id"))
         snap = (lambda: client.snapshot(cam_id)) if cam_id else None
-        task = asyncio.create_task(self.alerter.ring(name, snap))
+        start = item.get("start")
+        if not isinstance(start, int):
+            start = int(time.time() * 1000)
+        url = (self.cfg.notification.view_url(self.cfg.protect.host, cam_id,
+                                              item.get("id") or "", start)
+               if cam_id else None)
+        task = asyncio.create_task(self.alerter.ring(name, snap, url))
         self.pending.add(task)
         task.add_done_callback(self._task_done)
 
@@ -161,10 +167,13 @@ async def _amain(args: argparse.Namespace) -> int:
 
     cfg = load(args.config)
 
-    if args.test:
+    if args.test_camera is not None:
         alerter = Alerter(cfg.notification, cfg.sound)
         try:
-            await alerter.ring("front door (test)", None)
+            url = (cfg.notification.view_url(cfg.protect.host, args.test_camera,
+                                             "", int(time.time() * 1000))
+                   if args.test_camera else None)
+            await alerter.ring("front door (test)", None, url)
         finally:
             alerter.close()
         return 0
@@ -192,8 +201,10 @@ def main() -> None:
                     help=f"config file (default: {DEFAULT_CONFIG})")
     ap.add_argument("-v", "--verbose", action="store_true", help="debug logging")
     mode = ap.add_mutually_exclusive_group()
-    mode.add_argument("--test", action="store_true",
-                      help="trigger a fake ring (notification + sound) and exit")
+    mode.add_argument("--test", nargs="?", const="", default=None,
+                      metavar="CAMERA_ID", dest="test_camera",
+                      help="trigger a fake ring (notification + sound) and exit; "
+                      "clicking it opens the view of CAMERA_ID")
     mode.add_argument("--dump", action="store_true",
                       help="print every raw event as JSON instead of alerting")
     mode.add_argument("--fingerprint", metavar="HOST",

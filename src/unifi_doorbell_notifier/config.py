@@ -11,6 +11,8 @@ DEFAULT_CONFIG = Path(
     os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")
 ) / "unifi-doorbell-notifier" / "config.toml"
 
+DEFAULT_OPEN_URL = "https://{host}/protect/devices/{camera_id}"
+
 DEFAULT_SOUND = "/usr/share/sounds/freedesktop/stereo/phone-incoming-call.oga"
 
 
@@ -35,6 +37,15 @@ class NotificationConfig:
     urgency: str = "critical"
     snapshot: bool = True
     cooldown: float = 10.0
+    open_url: str = DEFAULT_OPEN_URL
+    open_command: list[str] = field(default_factory=lambda: ["xdg-open"])
+
+    def view_url(self, host: str, camera_id: str, event_id: str = "",
+                 start: int = 0) -> str | None:
+        if not self.open_url:
+            return None
+        return self.open_url.format(host=host, camera_id=camera_id,
+                                    event_id=event_id, start=start)
 
 
 @dataclass
@@ -113,7 +124,16 @@ def load(path: Path | None = None) -> Config:
         urgency=str(n.get("urgency", "critical")),
         snapshot=bool(n.get("snapshot", True)),
         cooldown=float(n.get("cooldown", 10)),
+        open_url=str(n.get("open_url", DEFAULT_OPEN_URL)),
+        open_command=list(n.get("open_command", ["xdg-open"])),
     )
+    try:
+        notification.view_url("host", "id", "id", 0)
+    except (KeyError, IndexError, ValueError) as e:
+        raise ConfigError(f"invalid notification.open_url: {e!r} "
+                          "(placeholders: {host}, {camera_id}, {event_id}, {start})") from e
+    if notification.open_url and not notification.open_command:
+        raise ConfigError("notification.open_command must not be empty")
     if notification.urgency not in ("low", "normal", "critical"):
         raise ConfigError("notification.urgency must be low, normal or critical")
 

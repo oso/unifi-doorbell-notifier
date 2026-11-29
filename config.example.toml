@@ -27,6 +27,15 @@ timeout = 30          # seconds; 0 = stay until dismissed
 urgency = "critical"  # low | normal | critical
 snapshot = true       # attach a camera snapshot to the notification
 cooldown = 10         # seconds; ignore re-presses on the same doorbell
+# Clicking the notification (or its "Show camera" button) opens this URL.
+# Placeholders: {host} (protect.host), {camera_id}, {event_id} (the ring
+# event) and {start} (ring time, ms since epoch). Empty = no action.
+# Copy the URL your browser shows on the page you want, e.g. for the event:
+#   open_url = "https://{host}/protect/events/event/{event_id}"
+# or the recording at the ring time:
+#   open_url = "https://{host}/protect/timelapse/{camera_id}?start={start}"
+open_url = "https://{host}/protect/devices/{camera_id}"
+open_command = ["xdg-open"]   # the URL is appended as last argument
 
 [sound]
 enabled = true
