@@ -44,8 +44,9 @@ sudo apt install ./dist/unifi-doorbell-notifier_*_all.deb
 
 Both package targets build the **committed** tree (`git archive HEAD`, or the
 current checkout for `make deb`). Bump the version in
-`src/unifi_doorbell_notifier/__init__.py`, `packaging/arch/PKGBUILD` and
-`debian/changelog` together; `make` refuses mismatched versions.
+`src/unifi_doorbell_notifier/__init__.py`, `packaging/arch/PKGBUILD`,
+`debian/changelog` and `man/unifi-doorbell-notifier.1` together; `make`
+refuses mismatched versions.
 
 ### Without a package
 
@@ -110,6 +111,12 @@ journalctl --user -u unifi-doorbell-notifier -f
 
 It is a *user* service on purpose: it needs your session bus (notifications)
 and your PipeWire/PulseAudio server (sound).
+
+## Documentation
+
+`man unifi-doorbell-notifier` (installed by the packages, or
+`man -l man/unifi-doorbell-notifier.1` from the source tree) describes all
+options and configuration keys.
 
 ## License
 

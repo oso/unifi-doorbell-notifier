@@ -13,8 +13,10 @@ all: arch
 check-version:
 	@arch_ver=$$(sed -n 's/^pkgver=//p' packaging/arch/PKGBUILD); \
 	deb_ver=$$(sed -n '1s/.*(\([^)-]*\).*).*/\1/p' debian/changelog); \
-	if [ "$$arch_ver" != "$(VERSION)" ] || [ "$$deb_ver" != "$(VERSION)" ]; then \
-		echo "version mismatch: python=$(VERSION) PKGBUILD=$$arch_ver debian=$$deb_ver" >&2; \
+	man_ver=$$(sed -n '1s/^\.TH .*"$(NAME) \([^"]*\)".*/\1/p' man/$(NAME).1); \
+	if [ "$$arch_ver" != "$(VERSION)" ] || [ "$$deb_ver" != "$(VERSION)" ] || \
+	   [ "$$man_ver" != "$(VERSION)" ]; then \
+		echo "version mismatch: python=$(VERSION) PKGBUILD=$$arch_ver debian=$$deb_ver man=$$man_ver" >&2; \
 		exit 1; \
 	fi
 

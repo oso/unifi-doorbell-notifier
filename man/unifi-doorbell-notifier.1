@@ -1,0 +1,363 @@
+.TH UNIFI-DOORBELL-NOTIFIER 1 2026-11-29 "unifi-doorbell-notifier 0.1.0" "User Commands"
+.SH NAME
+unifi-doorbell-notifier \- desktop notification and sound when a UniFi Protect doorbell rings
+.SH SYNOPSIS
+.B unifi-doorbell-notifier
+.RB [ \-v ]
+.RB [ \-c
+.IR file ]
+.br
+.B unifi-doorbell-notifier
+.RB [ \-v ]
+.RB [ \-c
+.IR file ]
+.B \-\-test
+.RI [ camera_id ]
+.br
+.B unifi-doorbell-notifier
+.RB [ \-v ]
+.RB [ \-c
+.IR file ]
+.B \-\-dump
+.br
+.B unifi-doorbell-notifier
+.B \-\-fingerprint
+.I host
+.br
+.B unifi-doorbell-notifier
+.RB [ \-c
+.IR file ]
+.B \-\-list\-sounds
+.RI [ theme ]
+.br
+.B unifi-doorbell-notifier
+.B \-\-version
+.SH DESCRIPTION
+.B unifi-doorbell-notifier
+subscribes to the event stream of the official UniFi Protect Integration API
+(JSON WebSocket at
+.IR /proxy/protect/integration/v1/subscribe/events )
+and, when a doorbell is pressed, shows a desktop notification and plays a
+sound.
+.PP
+The notification is shown immediately with
+.BR notify-send (1),
+then updated with a camera snapshot as soon as it is fetched.
+Clicking it, or its
+.I Show camera
+button, opens the ring event in the Protect web UI.
+.PP
+The sound is played with
+.BR pw-play (1),
+.BR paplay (1)
+or
+.BR canberra-gtk-play (1),
+whichever is found first, or with a configured command.
+It is repeated until the notification is closed (dismissed, clicked or
+expired), for at most
+.B sound.duration
+seconds.
+.PP
+The connection is re-established with exponential backoff (1 to 60
+seconds) when it is lost.
+Repeated messages for the same ring, and re-presses of the same doorbell
+within
+.B notification.cooldown
+seconds, are ignored.
+.PP
+It is meant to run as a systemd user service in the graphical session,
+since it needs the session bus (notifications) and the PipeWire or
+PulseAudio server (sound).
+.SH OPTIONS
+.TP
+.BI \-c " file" "\fR, \fP\-\-config " file
+Read the configuration from
+.I file
+instead of
+.IR ~/.config/unifi-doorbell-notifier/config.toml .
+.TP
+.BR \-v ", " \-\-verbose
+Log debug messages.
+.TP
+.BR \-\-test " [\fIcamera_id\fP]"
+Trigger a fake ring (notification and sound) and exit.
+With
+.IR camera_id ,
+clicking the notification opens the view of that camera
+(camera IDs are shown by
+.BR \-\-dump ).
+.TP
+.B \-\-dump
+Print every raw event received from Protect as one JSON object per line on
+standard output, instead of alerting.
+Press the doorbell to see what it sends.
+.TP
+.BI \-\-fingerprint " host"
+Print the SHA-256 fingerprint of the TLS certificate served by
+.IR host ,
+suitable for
+.BR protect.tls_fingerprint ,
+and exit.
+.TP
+.BR \-\-list\-sounds " [\fItheme\fP]"
+List the sound names usable in
+.BR sound.file ,
+with the file each one resolves to, and exit.
+Names are looked up in
+.I theme
+(default:
+.BR sound.theme ,
+or
+.I freedesktop
+without a configuration file) and the themes it inherits from.
+.TP
+.B \-\-version
+Print the version and exit.
+.PP
+.BR \-\-test ,
+.BR \-\-dump ,
+.B \-\-fingerprint
+and
+.B \-\-list\-sounds
+are mutually exclusive.
+.SH CONFIGURATION
+The configuration file is in TOML.
+An annotated example is shipped as
+.IR config.example.toml .
+Only
+.B protect.host
+and an API key are required.
+.SS [protect]
+.TP
+.B host
+IP address or host name of the UniFi console running Protect.
+With a certificate from a public CA, use the name on the certificate.
+.TP
+.B api_key_file
+File holding the API key created in Protect under
+.IR "Settings \(-> Control Plane \(-> Integrations" .
+It should have mode 0600.
+A leading
+.I \(ti
+is expanded.
+.TP
+.B api_key
+The API key itself.
+Mutually exclusive with
+.BR api_key_file .
+.IP
+Without either, the key is read from the
+.B UNIFI_DOORBELL_API_KEY
+environment variable, then from the
+.I api_key
+systemd credential (see
+.BR LoadCredential=
+in
+.BR systemd.exec (5)).
+.TP
+.B tls_fingerprint
+SHA-256 fingerprint of the console certificate, in hexadecimal (colons are
+allowed), as printed by
+.BR \-\-fingerprint .
+When set, the certificate is pinned instead of verified.
+Use it for the console's default self-signed certificate, not for a public
+CA certificate, whose fingerprint changes on every renewal.
+.TP
+.B ca_file
+PEM file of the CA to verify the certificate against, instead of the system
+CA store.
+.TP
+.B verify_tls
+Set to false to disable certificate verification (not recommended).
+Default: true.
+.TP
+.B cameras
+Only alert for these cameras, given by name or ID.
+Default: empty, alert for any doorbell.
+.SS [notification]
+.TP
+.B enabled
+Show a notification.
+Default: true.
+.TP
+.B timeout
+Seconds before the notification expires; 0 keeps it until it is dismissed.
+Default: 30.
+.TP
+.B urgency
+.IR low ,
+.I normal
+or
+.IR critical .
+Default:
+.IR critical .
+.TP
+.B snapshot
+Attach a camera snapshot to the notification.
+Default: true.
+.TP
+.B cooldown
+Seconds during which re-presses of the same doorbell are ignored.
+Default: 10.
+.TP
+.B open_url
+URL opened when the notification is clicked; empty disables the action.
+The placeholders
+.B {host}
+.RB ( protect.host ),
+.BR {camera_id} ,
+.B {event_id}
+(the ring event) and
+.B {start}
+(ring time, in milliseconds since the epoch) are substituted.
+When the URL needs an event ID and there is none (e.g. with
+.BR \-\-test ),
+the device view
+.I https://{host}/protect/devices/{camera_id}
+is opened instead.
+Default:
+.IR https://{host}/protect/events/event/{event_id} .
+.TP
+.B open_command
+Command opening the URL, as a list; the URL is appended as last argument.
+Default:
+.IR [\(dqxdg-open\(dq] .
+.SS [sound]
+.TP
+.B enabled
+Play a sound.
+Default: true.
+.TP
+.B file
+A sound name from the sound theme (see
+.BR \-\-list\-sounds ),
+such as
+.IR bell ,
+or the path of an audio file.
+A value without
+.I /
+is a name: write
+.I ./ring.ogg
+for a relative path.
+Default:
+.IR phone-incoming-call .
+.TP
+.B theme
+Sound theme where names are looked up, following the freedesktop sound
+theme specification.
+Names it lacks are taken from the themes it inherits from, then from
+.IR freedesktop .
+Default:
+.IR freedesktop .
+.TP
+.B volume
+Volume, from 0.0 to 1.0, passed to
+.B pw-play
+or
+.BR paplay .
+Default: 1.0.
+.TP
+.B duration
+Repeat the sound until the notification is closed, for at most this many
+seconds; 0 plays it once.
+Default: 120.
+.TP
+.B command
+Custom player, as a list; the sound file is appended as last argument,
+e.g.
+.IR "[\(dqmpv\(dq, \(dq\-\-no\-video\(dq, \(dq\-\-really\-quiet\(dq]" .
+.SH ENVIRONMENT
+.TP
+.B XDG_CONFIG_HOME
+Base directory of the default configuration file.
+Default:
+.IR ~/.config .
+.TP
+.BR XDG_DATA_HOME ", " XDG_DATA_DIRS
+Base directories searched for sound themes, in their
+.I sounds
+subdirectory.
+Defaults:
+.I ~/.local/share
+and
+.IR /usr/local/share:/usr/share .
+.TP
+.B UNIFI_DOORBELL_API_KEY
+API key, used when the configuration sets neither
+.B protect.api_key
+nor
+.BR protect.api_key_file .
+.TP
+.B CREDENTIALS_DIRECTORY
+Set by systemd; its
+.I api_key
+file is used as a last resort.
+.SH FILES
+.TP
+.I ~/.config/unifi-doorbell-notifier/config.toml
+Default configuration file.
+.TP
+.I ~/.config/unifi-doorbell-notifier/api_key
+Conventional location of the API key file.
+.TP
+.I /usr/lib/systemd/user/unifi-doorbell-notifier.service
+Systemd user unit.
+It is not enabled by the packages; enable it once configured with
+.RS
+.PP
+.EX
+systemctl \-\-user enable \-\-now unifi-doorbell-notifier
+.EE
+.RE
+.TP
+.IR /usr/share/doc/unifi-doorbell-notifier/config.example.toml ", " /usr/share/doc/unifi-doorbell-notifier/examples/config.example.toml
+Example configuration (Arch Linux and Debian packages respectively).
+.SH EXIT STATUS
+.TP
+.B 0
+Success, or terminated by
+.B SIGINT
+or
+.BR SIGTERM .
+.TP
+.B 1
+Invalid configuration, or a one-shot command failed.
+.TP
+.B 2
+The API key was rejected, or TLS verification failed (certificate
+fingerprint mismatch, or certificate not trusted).
+On a verification error the certificate served by the console is printed.
+The systemd unit does not restart the service on exit status 1 or 2.
+.SH EXAMPLES
+Pin the self-signed certificate of a console:
+.PP
+.EX
+unifi-doorbell-notifier \-\-fingerprint 192.168.1.1
+.EE
+.PP
+Check the notification and the sound:
+.PP
+.EX
+unifi-doorbell-notifier \-\-test
+.EE
+.PP
+Run in the foreground with debug logs:
+.PP
+.EX
+unifi-doorbell-notifier \-v
+.EE
+.PP
+Follow the logs of the service:
+.PP
+.EX
+journalctl \-\-user \-u unifi-doorbell-notifier \-f
+.EE
+.SH SEE ALSO
+.BR notify-send (1),
+.BR pw-play (1),
+.BR paplay (1),
+.BR xdg-open (1),
+.BR systemd.exec (5),
+.BR systemctl (1)
+.SH AUTHOR
+Olivier Sobrie
